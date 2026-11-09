@@ -1,0 +1,6 @@
+fastapi>=0.116,<1
+uvicorn>=0.35,<1
+Pillow>=12.2,<13
+python-multipart>=0.0.26,<1
+python-dotenv>=1.1,<2
+opencv-python-headless>=4.11,<5

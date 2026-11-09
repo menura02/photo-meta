@@ -1,0 +1,13 @@
+.tools/
+.venv/
+.env
+.env.local
+__pycache__/
+.pytest_cache/
+node_modules/
+.next/
+out/
+frontend/public/local-jpeg-worker.js
+*.tsbuildinfo
+playwright-report/
+test-results/
