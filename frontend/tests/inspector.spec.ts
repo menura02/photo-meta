@@ -1,13 +1,35 @@
 import { readFile } from "node:fs/promises";
 import { crc32 } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type Response as ApiResponse } from "@playwright/test";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAcAAAAGCAYAAAAPDoR2AAAAFUlEQVR4nGOUi7JJYcABmHBJDJQkAL/8ASTGqaZ5AAAAAElFTkSuQmCC", "base64");
 const webp = Buffer.from("UklGRloAAABXRUJQVlA4WAoAAAAQAAAABgAABQAAQUxQSA8AAAABB1CyiAgABOF/20RE/0MAVlA4ICQAAABwAQCdASoHAAYAAUAmJZgCdAF1AAD+9YiW1f/AfxL+wLEAAAA=", "base64");
 
 const tagged = "../backend/tests/fixtures/tagged.jpg";
 const plain = "../backend/tests/fixtures/plain.jpg";
+
+// Verified output (edit/sanitize) only renders its success state after the API answers,
+// so wait for the API responses instead of relying on the default assertion timeout.
+async function expectVerifiedOutput(page: Page, action: "edit" | "sanitize", trigger: () => Promise<void>, count = 1) {
+  const answers: ApiResponse[] = [];
+  const collect = (response: ApiResponse) => {
+    if (response.request().method() !== "POST") return;
+    if (!new URL(response.url()).pathname.endsWith(`/api/v2/images/${action}`)) return;
+    answers.push(response);
+  };
+  page.on("response", collect);
+  try {
+    await trigger();
+    await expect.poll(() => answers.length, {
+      message: `${action}: ${count} API yanıtı 20 sn içinde gelmedi`,
+      timeout: 20_000,
+    }).toBeGreaterThanOrEqual(count);
+  } finally {
+    page.off("response", collect);
+  }
+  for (const answer of answers) expect(answer.ok()).toBe(true);
+}
 
 test("mobile workspace menu opens by keyboard and navigates to processing", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 980 });
@@ -45,7 +67,8 @@ for (const width of [390, 1440]) {
     await editor.getByRole("checkbox", { name: "Kaliteyi değiştir" }).check();
     await editor.getByRole("slider").press("ArrowLeft");
     await editor.getByLabel("Çıktı adı", { exact: false }).fill("portfolyo");
-    await editor.getByRole("button", { name: "Çıktıyı ve boyutu önizle" }).click();
+    await expectVerifiedOutput(page, "edit",
+      () => editor.getByRole("button", { name: "Çıktıyı ve boyutu önizle" }).click());
     await expect(editor.getByRole("status")).toContainText("İndirilecek dosya boyutu");
     await editor.getByText(/Alanları karşılaştır/).press("Enter");
     await expect(editor.getByText("Örnek Yazar", { exact: true })).toBeVisible();
@@ -77,7 +100,8 @@ test("profiles, photo comparison and privacy-safe reports work on mobile", async
   await page.locator("input[type=file]").setInputFiles(tagged);
   await page.getByRole("button", { name: "Inspect photo" }).click();
   await page.getByRole("radio", { name: "Portfolio" }).check();
-  await page.getByRole("button", { name: /Prepare clean copy/i }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: /Prepare clean copy/i }).click());
   await expect(page.getByText("Profile applied and output verified.")).toBeVisible();
   await page.getByText("Compare photos", { exact: true }).press("Enter");
   const photos = page.locator(".photo-comparison");
@@ -132,7 +156,8 @@ test("suggestions stay local and require confirmation before masking", async ({ 
   await expect(page.locator('.mask-overlay rect[fill="#000"]')).toHaveCount(0);
   await candidate.press("Enter");
   await expect(page.locator('.mask-overlay rect[fill="#000"]')).toHaveCount(1);
-  await page.getByRole("button", { name: "Temiz kopya hazırla" }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: "Temiz kopya hazırla" }).click());
   await expect(page.getByRole("link", { name: "Temiz PNG’i indir" })).toBeVisible();
   expect(scanRequests.every(url => new URL(url).origin === "http://127.0.0.1:8000")).toBe(true);
   expect(scanRequests.filter(url => url.endsWith("/suggestions"))).toHaveLength(1);
@@ -153,7 +178,8 @@ test("privacy and verified comparison show PNG text without treating it as HTML"
   const privacy = page.getByRole("region", { name: "Paylaşım kontrolü" });
   await expect(privacy.getByText("Açıklama veya serbest metin var")).toBeVisible();
   await expect(privacy.getByText("Kaldırılması bekleniyor")).toBeVisible();
-  await page.getByRole("button", { name: "Temiz kopya hazırla" }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: "Temiz kopya hazırla" }).click());
   await expect(privacy.getByText("Kaldırıldı", { exact: true })).toBeVisible();
   const receipt = page.getByRole("region", { name: "Önce / sonra doğrulama fişi" });
   await expect(receipt.getByText("PNG:Comment", { exact: true }).locator("..")).toHaveText("PNG:CommentKaldırıldı");
@@ -226,7 +252,8 @@ for (const width of [1440, 1280, 900, 390]) {
     });
     expect(await noOverflow()).toBe(true);
 
-    await page.getByRole("button", { name: "Temiz kopya hazırla" }).click();
+    await expectVerifiedOutput(page, "sanitize",
+      () => page.getByRole("button", { name: "Temiz kopya hazırla" }).click());
     await expect(page.getByText("Desteklenen kişisel metadata alanları kaldırıldı ve çıktı kontrol edildi.")).toBeVisible();
     const downloadEvent = page.waitForEvent("download");
     await page.getByRole("link", { name: "Temiz JPEG’i indir" }).click();
@@ -304,7 +331,8 @@ for (const [format, buffer] of [["PNG", png], ["WebP", webp]] as const) {
     await expect(page.getByText(new RegExp(format + " · 7 × 6 px"))).toBeVisible();
     await expect(page.getByRole("radio", { name: "Yalnızca konumu kaldır" })).toBeDisabled();
     await expect(page.getByText("Yalnızca konumu kaldırma seçeneği JPEG ile kullanılabilir.")).toBeVisible();
-    await page.getByRole("button", { name: "Temiz kopya hazırla" }).click();
+    await expectVerifiedOutput(page, "sanitize",
+      () => page.getByRole("button", { name: "Temiz kopya hazırla" }).click());
     const link = page.getByRole("link", { name: `Temiz ${format}’i indir` });
     await expect(link).toBeVisible();
     const download = page.waitForEvent("download");
@@ -500,7 +528,8 @@ test("mask editing maps the resized oriented preview to opaque output pixels", a
   await editor.getByRole("button", { name: "Sil · Bölge 2" }).click();
   await editor.getByRole("button", { name: "Geri al" }).click();
   await expect(editor.getByRole("button", { name: /Bölge 2 ·/ })).toBeVisible();
-  await page.getByRole("button", { name: "Temiz kopya hazırla" }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: "Temiz kopya hazırla" }).click());
   await expect(page.getByText("Doğrulanan kapatma bölgesi · 2")).toBeVisible();
   const filename = page.getByRole("textbox", { name: "Çıktı dosyasının adı" });
   await expect(filename).toHaveValue("turned_clean");
@@ -535,7 +564,8 @@ test("batch overrides retain only current policy receipts and ZIP entries", asyn
   await page.locator("input[type=file]").setInputFiles([tagged, plain]);
   const rows = page.getByRole("list", { name: "Dosya kuyruğu" }).getByRole("listitem");
   await rows.nth(0).getByRole("combobox").selectOption("all");
-  await page.getByRole("button", { name: "Kuyruğu işle" }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: "Kuyruğu işle" }).click(), 2);
   await expect(rows.nth(1).getByRole("status")).toHaveText("Doğrulandı");
   await page.getByRole("button", { name: "ZIP hazırla" }).click();
   await expect(page.getByRole("link", { name: "ZIP indir" })).toBeVisible();
