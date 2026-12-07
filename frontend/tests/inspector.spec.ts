@@ -305,7 +305,8 @@ test("language changes apply to existing findings and persist on reload", async 
   await page.locator("summary").filter({ hasText: "Dates" }).click();
   await page.getByText("Raw value and explanation").filter({ visible: true }).first().click();
   await expect(page.getByText("Date and time recorded in the file. No time zone was specified.")).toBeVisible();
-  await page.getByRole("button", { name: "Prepare clean copy" }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: "Prepare clean copy" }).click());
   await expect(page.getByRole("link", { name: "Download clean JPEG" })).toHaveAttribute("download", "tagged_clean.jpg");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -348,7 +349,8 @@ test("location policy produces a receipt for the selected output", async ({ page
   await page.getByRole("button", { name: "İncelemeyi başlat" }).click();
   const location = page.getByRole("radio", { name: "Yalnızca konumu kaldır" });
   await location.check();
-  await page.getByRole("button", { name: "Temiz kopya hazırla" }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: "Temiz kopya hazırla" }).click());
   const receipt = page.getByRole("region", { name: "Önce / sonra doğrulama fişi" });
   await expect(receipt.getByText("GPS", { exact: true }).locator("..")).toHaveText("GPSKaldırıldı");
   await expect(receipt.getByText("EXIF", { exact: true }).locator("..")).toHaveText("EXIFKorundu");
@@ -395,11 +397,13 @@ test("batch limits, partial success, retry, and verified-only ZIP", async ({ pag
       await route.abort();
     } else await route.continue();
   });
-  await page.getByRole("button", { name: "Process queue" }).press("Enter");
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: "Process queue" }).press("Enter"));
   await expect(rows.nth(0).getByRole("status")).toHaveText("Error");
   await expect(rows.nth(1).getByRole("status")).toHaveText("Verified");
   await expect(rows.nth(2)).toContainText("Batch processing supports JPEG files only.");
-  await rows.nth(0).getByRole("button", { name: "Retry" }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => rows.nth(0).getByRole("button", { name: "Retry" }).click());
   await expect(rows.nth(0).getByRole("status")).toHaveText("Verified");
   await expect(rows.nth(2).getByRole("status")).toHaveText("Error");
 
@@ -442,7 +446,8 @@ test("sharing evidence opens the field and preview becomes a verified receipt", 
   await page.getByRole("radio", { name: "Yalnızca konumu kaldır" }).check();
   const expected = page.getByRole("region", { name: "Beklenen sonuç" });
   await expect(expected.getByText("IFD0:Model").locator("..")).toHaveText("IFD0:ModelKorundu");
-  await page.getByRole("button", { name: "Temiz kopya hazırla" }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: "Temiz kopya hazırla" }).click());
   await expect(expected).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Önce / sonra doğrulama fişi" })
     .getByText("IFD0:Model").locator("..")).toHaveText("IFD0:ModelKorundu");
