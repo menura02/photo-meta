@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { crc32 } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
@@ -289,6 +290,38 @@ test("bozuk dosya anlaşılır hata gösterir ve sonraki seçimde düzelir", asy
   await expect(page.getByRole("region", { name: "Karede kalanlar" }).getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "İncelemeyi başlat" }).click();
   await expect(page.getByText("Metadata bulunamadı", { exact: true })).toBeVisible();
+});
+
+test("fişteki SHA-256 değeri temiz kopyayı doğrular", async ({ page }) => {
+  await page.goto("/incele/");
+  await page.locator("input[type=file]").setInputFiles(tagged);
+  await page.getByRole("button", { name: "İncelemeyi başlat" }).click();
+  await expectVerifiedOutput(page, "sanitize",
+    () => page.getByRole("button", { name: "Temiz kopya hazırla" }).click());
+  const digest = (await page.locator(".receipt-digest code").textContent())?.trim() ?? "";
+  expect(digest).toMatch(/^[0-9a-f]{64}$/);
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Temiz JPEG’i indir" }).click();
+  const bytes = await readFile((await (await downloadEvent).path())!);
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(digest);
+
+  await page.goto("/dogrula/");
+  await page.locator("input[type=file]").setInputFiles({ name: "temiz.jpg", mimeType: "image/jpeg", buffer: bytes });
+  await page.getByLabel("Fişteki SHA-256").fill(digest);
+  await page.getByRole("button", { name: "Dosyayı doğrula" }).click();
+  await expect(page.getByRole("status")).toHaveText("SHA-256 eşleşti. Dosya fişteki kopyayla aynı.",
+    { timeout: 20_000 });
+
+  const changed = Buffer.from(bytes);
+  changed[changed.length - 1] ^= 0xff;
+  await page.locator("input[type=file]").setInputFiles({ name: "degismis.jpg", mimeType: "image/jpeg", buffer: changed });
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await page.getByRole("button", { name: "Dosyayı doğrula" }).click();
+  await expect(page.getByRole("status")).toHaveText("SHA-256 eşleşmedi. Dosya fişteki kopyadan farklı.",
+    { timeout: 20_000 });
+
+  await page.getByRole("button", { name: "EN · English" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Verify a clean copy");
 });
 
 test("bozuk doğrulama fişi indirme yerine anlaşılır hata gösterir", async ({ page }) => {

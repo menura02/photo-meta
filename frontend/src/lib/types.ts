@@ -40,6 +40,13 @@ export interface ImageSnapshot {
   width: number;
   height: number;
   size_bytes: number;
+  sha256?: string;
+}
+
+export interface VerificationResult {
+  verified: boolean;
+  sha256: string;
+  size_bytes: number;
 }
 
 export interface VerificationReceipt {

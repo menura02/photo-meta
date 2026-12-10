@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import FileResponse, StreamingResponse
 
 from app.core.errors import ImageError
-from app.schemas.images import ErrorResponse, Inspection
+from app.metadata.receipt import add_digests, sha256_file
+from app.schemas.images import ErrorResponse, Inspection, VerificationResult
 from app.services.editor import EditOptions, run_edit
 from app.services.jobs import read_image, run_job, run_verified_job
 from app.validation.upload import save_upload
@@ -84,6 +85,8 @@ async def process(request: Request, root: Path, operation: str,
                 raise ImageError(400, "disconnected", "Fotoğraf bağlantısı kesildi.")
             if failure:
                 raise failure
+            if isinstance(result, dict) and "before" in result and "after" in result:
+                await anyio.to_thread.run_sync(add_digests, result, root / "upload.jpg", root / "clean.jpg")
             return result
     except TimeoutError:
         raise ImageError(504, "timeout", "Yükleme veya fotoğraf işleme süresi sınırı aşıldı.") from None
@@ -116,6 +119,24 @@ async def suggest_regions(request: Request, root: Path = Depends(workspace)):
 async def edit_image(request: Request, root: Path = Depends(workspace)):
     receipt = await process(request, root, "edit")
     return verified_response(root, receipt)
+
+
+@router.post("/api/v2/images/verify", response_model=VerificationResult, openapi_extra=upload_schema)
+async def verify_image(request: Request, sha256: str = Query(..., max_length=64),
+                       root: Path = Depends(workspace)):
+    expected = sha256.strip().lower()
+    if len(expected) != 64 or any(character not in "0123456789abcdef" for character in expected):
+        raise ImageError(422, "invalid_hash",
+                         "Doğrulama kodu 64 karakterlik onaltılık bir SHA-256 değeri olmalıdır.")
+    settings = request.app.state.settings
+    try:
+        with anyio.fail_after(settings.timeout):
+            await save_upload(request, root / "upload.jpg", settings.max_bytes)
+            actual = await anyio.to_thread.run_sync(sha256_file, root / "upload.jpg")
+    except TimeoutError:
+        raise ImageError(504, "timeout", "Yükleme veya fotoğraf işleme süresi sınırı aşıldı.") from None
+    return VerificationResult(verified=actual == expected, sha256=actual,
+                              size_bytes=(root / "upload.jpg").stat().st_size)
 
 
 def verified_response(root, receipt):

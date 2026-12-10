@@ -18,6 +18,7 @@ export function ReportDownload({ language, receipts }: {
       orientation_corrected: receipt.orientation_corrected,
       reencoded: receipt.reencoded,
       redacted_regions: receipt.redacted_regions ?? 0,
+      sha256: receipt.after.sha256 ?? null,
     }));
     const blob = new Blob([JSON.stringify({ version: 1, images }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);

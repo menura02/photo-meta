@@ -254,3 +254,30 @@ footer span:last-child { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Verification screen and receipt digest */
+.receipt-digest { display: grid; gap: 2px; margin: 6px 0 8px; font-size: .72rem; color: var(--muted); }
+.receipt-digest span { font-weight: 700; }
+.receipt-digest code { overflow-wrap: anywhere; font-family: var(--mono); color: var(--ink); }
+.verify-shell { min-height: 100vh; background: var(--board); }
+.verify-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; max-width: 760px; margin: 0 auto; padding: 20px; }
+.verify-bar .language-switch { margin-inline-start: auto; }
+.verify-back { color: var(--accent-hover); font-size: .85rem; font-weight: 700; text-decoration: none; }
+.verify-page { display: grid; gap: 10px; max-width: 760px; margin: 0 auto; padding: 8px 20px 64px; }
+.verify-intro { max-width: 60ch; color: var(--muted); }
+.verify-card { display: grid; gap: 14px; margin-top: 12px; padding: 22px; background: var(--paper); border-radius: 24px; }
+.verify-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 96px; padding: 16px; border: 1px dashed var(--line); border-radius: 16px; background: var(--board); }
+.verify-drop.dragging { border-color: var(--accent); background: var(--accent-soft); }
+.verify-drop > strong { flex: 1 1 220px; }
+.verify-file { display: grid; flex: 1 1 220px; min-width: 0; }
+.verify-file strong { overflow-wrap: anywhere; }
+.verify-file span { color: var(--muted); font: .75rem var(--mono); }
+.verify-hash { display: grid; gap: 6px; font-size: .82rem; font-weight: 700; }
+.verify-hash input { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--board); color: var(--ink); font: .8rem var(--mono); }
+.verify-result { display: grid; gap: 8px; padding: 12px; border-radius: 12px; }
+.verify-result.match { color: var(--green); background: var(--mint); }
+.verify-result.mismatch { color: var(--accent-hover); background: var(--accent-soft); }
+.verify-result p { display: flex; align-items: flex-start; gap: 8px; }
+.verify-computed { display: grid; gap: 3px; font-size: .74rem; color: var(--muted); }
+.verify-computed code { overflow-wrap: anywhere; font-family: var(--mono); color: var(--ink); }
+.verify-hint { font-size: .78rem; color: var(--muted); }

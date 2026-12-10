@@ -32,6 +32,7 @@ ENGLISH = {
     "edit_no_gps": "Valid GPS coordinates are required to approximate the location.",
     "edit_color": "The colour profile could not be converted.",
     "suggestions_unavailable": "The local detection model was not found.",
+    "invalid_hash": "The verification code must be a 64-character hexadecimal SHA-256 value.",
 }
 
 

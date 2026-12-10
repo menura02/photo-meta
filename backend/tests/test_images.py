@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 import os
@@ -27,6 +28,7 @@ INSPECT = "/api/v1/images/inspect"
 SANITIZE = "/api/v1/images/sanitize"
 INSPECT_V2 = "/api/v2/images/inspect"
 SANITIZE_V2 = "/api/v2/images/sanitize"
+VERIFY = "/api/v2/images/verify"
 
 
 @pytest.fixture(scope="session")
@@ -408,6 +410,33 @@ def test_v2_receipt_and_location_only(client, photos, executable, tmp_path_facto
     assert receipt["orientation_corrected"] and receipt["reencoded"]
     with Image.open(BytesIO(broad.content)) as checked:
         assert checked.size == (receipt["after"]["width"], receipt["after"]["height"])
+
+
+def test_receipt_digest_and_verify_endpoint(client, photos):
+    source = (photos / "tagged.jpg").read_bytes()
+    response = upload(client, SANITIZE_V2, source)
+    assert response.status_code == 200, response.text
+    receipt = json.loads(response.headers["X-Kontak-Receipt"])
+    digest = hashlib.sha256(response.content).hexdigest()
+    assert receipt["after"]["sha256"] == digest
+    assert receipt["before"]["sha256"] == hashlib.sha256(source).hexdigest()
+
+    verified = upload(client, VERIFY + f"?sha256={digest.upper()}", response.content)
+    assert verified.status_code == 200, verified.text
+    assert verified.json() == {"verified": True, "sha256": digest, "size_bytes": len(response.content)}
+    assert verified.headers["cache-control"] == "no-store, private"
+
+    changed = response.content[:-1] + bytes([response.content[-1] ^ 1])
+    mismatch = upload(client, VERIFY + f"?sha256={digest}", changed)
+    assert mismatch.status_code == 200
+    assert mismatch.json()["verified"] is False
+    assert mismatch.json()["sha256"] == hashlib.sha256(changed).hexdigest()
+
+    invalid = upload(client, VERIFY + "?sha256=abc", response.content,
+                     headers={"Accept-Language": "en"})
+    assert invalid.status_code == 422
+    assert invalid.json()["error"] == {"code": "invalid_hash", "message": ENGLISH["invalid_hash"]}
+    assert invalid.headers["content-language"] == "en"
 
 
 def make_still(kind, *, animated=False, rotated=False):

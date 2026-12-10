@@ -225,6 +225,7 @@ export function Inspector() {
           aria-disabled={mode === "single" && !file ? true : undefined}
           onClick={() => setMenuOpen(false)}><Icon name="download" size={17} />{output}</a>
         <a href="#processing-help" onClick={() => setMenuOpen(false)}><Icon name="info" size={17} />{help}</a>
+        <a href="/dogrula/" onClick={() => setMenuOpen(false)}><Icon name="check" size={17} />{tr ? "Doğrula" : "Verify"}</a>
       </nav>
       <div className="sidebar-note"><Icon name="shield" size={17} /><strong>{help}</strong>
         <p>{mode === "single" && local ? p.localHint : t.privacy}</p></div>

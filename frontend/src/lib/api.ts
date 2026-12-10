@@ -1,6 +1,6 @@
 import type { Language } from "./i18n";
 import { mimeType } from "./photo";
-import type { ImageFormat, Inspection, Mask, Policy, Suggestion, VerificationReceipt, VerifiedPhoto } from "./types";
+import type { ImageFormat, Inspection, Mask, Policy, Suggestion, VerificationReceipt, VerificationResult, VerifiedPhoto } from "./types";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 type UploadEvents = { signal: AbortSignal; onUploaded: () => void };
@@ -73,6 +73,12 @@ export async function suggestRegions(file: File, events: UploadEvents, language:
   width: number; height: number; candidates: Suggestion[];
 }> {
   return JSON.parse(await (await send("suggestions", file, events, language)).blob.text());
+}
+
+export async function verifyPhoto(file: File, events: UploadEvents, sha256: string,
+  language: Language): Promise<VerificationResult> {
+  const query = new URLSearchParams({ sha256 });
+  return JSON.parse(await (await send(`verify?${query}`, file, events, language)).blob.text());
 }
 
 export async function sanitize(file: File, events: UploadEvents, policy: Policy, language: Language,

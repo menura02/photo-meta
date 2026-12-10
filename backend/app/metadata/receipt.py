@@ -1,3 +1,6 @@
+import hashlib
+from pathlib import Path
+
 from app.metadata.exiftool import embedded_tags
 from app.metadata.location import is_location, retained_tags
 from app.metadata.profiles import PROFILES, verify_profile
@@ -5,6 +8,21 @@ from app.sanitization.still import verification_failed
 
 
 CATEGORIES = ("exif", "xmp", "iptc", "gps", "location", "comments", "thumbnails", "icc")
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def add_digests(receipt: dict, before_path: Path, after_path: Path) -> dict:
+    """Record both file digests so a recipient can verify a copy byte for byte."""
+    receipt["before"]["sha256"] = sha256_file(before_path)
+    receipt["after"]["sha256"] = sha256_file(after_path)
+    return receipt
 
 def compare_metadata(before: dict, after: dict, old_tags: dict, new_tags: dict) -> list[dict]:
     def stored(info, tags):

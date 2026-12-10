@@ -33,6 +33,12 @@ class Inspection(BaseModel):
     metadata_read_partial: bool = False
 
 
+class VerificationResult(BaseModel):
+    verified: bool
+    sha256: str
+    size_bytes: int
+
+
 class ErrorDetail(BaseModel):
     code: str
     message: str

@@ -33,6 +33,7 @@ export function Receipt({ receipt, inspection, policy = "all", language }: {
         <div key={key}><dt>{t[key]}</dt><dd>{image.format} · {image.width} × {image.height} px · {fileSize(image.size_bytes, language)}</dd></div>
       )}
     </dl>}
+    {receipt?.after.sha256 && <p className="receipt-digest"><span>SHA-256</span><code>{receipt.after.sha256}</code></p>}
     <dl className="receipt-categories">
       {categories.map(key => {
         const status = receipt?.categories[key] ?? expected(key);
