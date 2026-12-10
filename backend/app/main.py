@@ -7,7 +7,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse
 
 from app.api.images import router
-from app.core.errors import ImageError
+from app.core.errors import ImageError, localized_message, negotiated_language
 from app.core.settings import Settings
 from app.schemas.images import ErrorDetail, ErrorResponse
 
@@ -44,9 +44,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(ImageError)
     async def image_error(request: Request, error: ImageError):
+        language = negotiated_language(request.headers.get("accept-language"))
         return JSONResponse(
-            ErrorResponse(error=ErrorDetail(code=error.code, message=error.message)).model_dump(),
+            ErrorResponse(error=ErrorDetail(code=error.code,
+                                            message=localized_message(error, language))).model_dump(),
             status_code=error.status,
+            headers={"content-language": language, "vary": "Accept-Language"},
         )
 
     app.include_router(router)

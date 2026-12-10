@@ -13,6 +13,7 @@ from starlette.requests import ClientDisconnect
 from PIL import Image, ImageChops, ImageCms, ImageStat, PngImagePlugin
 from PIL import ImageDraw, ImageFont
 
+from app.core.errors import ENGLISH, negotiated_language
 from app.core.settings import Settings
 from app.core.processes import run_process
 from app.main import create_app
@@ -56,8 +57,8 @@ def client(settings, tmp_path, monkeypatch):
     assert not list(tmp_path.iterdir())
 
 
-def upload(client, route, data, name="ornek.jpg", mime="image/jpeg"):
-    return client.post(route, files={"file": (name, data, mime)})
+def upload(client, route, data, name="ornek.jpg", mime="image/jpeg", headers=None):
+    return client.post(route, files={"file": (name, data, mime)}, headers=headers)
 
 
 def fields(result, group):
@@ -137,6 +138,62 @@ def test_invalid_image(client, data, expected):
     response = upload(client, INSPECT, data)
     assert response.status_code == expected
     assert response.json()["error"]["message"]
+
+
+@pytest.mark.parametrize(("header", "language"), [
+    (None, "tr"),
+    ("", "tr"),
+    ("tr-TR,tr;q=0.9", "tr"),
+    ("en-US,en;q=0.9", "en"),
+    ("fr-FR,de;q=0.8", "tr"),
+    ("en;q=0.4,tr;q=0.8", "tr"),
+    ("tr,en;q=0.9", "tr"),
+    ("en-GB,tr;q=0.5", "en"),
+    ("tr;q=0, en", "en"),
+    ("en;q=broken", "tr"),
+])
+def test_language_negotiation(header, language):
+    assert negotiated_language(header) == language
+
+
+@pytest.mark.parametrize(("header", "language"), [("tr-TR,tr;q=0.9", "tr"), ("en-GB,en;q=0.9", "en")])
+def test_error_messages_follow_accept_language(client, settings, photos, language, header):
+    picture = (photos / "plain.jpg").read_bytes()
+    cases = [
+        ("invalid_upload", "Formda file alanıyla tek bir JPEG dosyası gönderin.",
+         lambda api: api.post(INSPECT, headers={"Accept-Language": header})),
+        ("unsupported_format", "Yalnızca JPEG fotoğraflar desteklenir.",
+         lambda api: upload(api, INSPECT, b"GIF89a", headers={"Accept-Language": header})),
+        ("unsupported_image", "Yalnızca JPEG, PNG ve WebP desteklenir.",
+         lambda api: upload(api, INSPECT_V2, b"GIF89a", headers={"Accept-Language": header})),
+        ("invalid_jpeg", "JPEG içeriği bozuk veya eksik.",
+         lambda api: upload(api, INSPECT, b"\xff\xd8broken", headers={"Accept-Language": header})),
+    ]
+    for code, turkish, request in cases:
+        response = request(client)
+        assert response.status_code in (400, 415, 422), response.text
+        assert response.headers["content-language"] == language
+        error = response.json()["error"]
+        assert error["code"] == code
+        assert error["message"] == (ENGLISH[code] if language == "en" else turkish)
+
+    with TestClient(create_app(replace(settings, max_bytes=len(picture) - 1))) as api:
+        limited = upload(api, INSPECT, picture, headers={"Accept-Language": header})
+    assert limited.json()["error"]["code"] == "upload_limit"
+    assert limited.headers["content-language"] == language
+    assert limited.json()["error"]["message"] == (ENGLISH["upload_limit"] if language == "en" else
+                                                   "Dosya yükleme boyutu sınırını aşıyor.")
+
+
+def test_turkish_and_english_messages_differ(client):
+    turkish = upload(client, INSPECT_V2, b"GIF89a", headers={"Accept-Language": "tr"}).json()["error"]
+    english = upload(client, INSPECT_V2, b"GIF89a", headers={"Accept-Language": "en"}).json()["error"]
+    assert turkish["code"] == english["code"] == "unsupported_image"
+    assert turkish["message"] != english["message"]
+    assert turkish["message"] == "Yalnızca JPEG, PNG ve WebP desteklenir."
+    assert english["message"] == ENGLISH["unsupported_image"]
+    unknown = upload(client, INSPECT_V2, b"GIF89a", headers={"Accept-Language": "de-DE"}).json()["error"]
+    assert unknown == turkish
 
 
 def test_limits(settings, photos):
