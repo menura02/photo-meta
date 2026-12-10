@@ -163,6 +163,13 @@ def run(operation: str, root: Path, pixels: int, regions=None):
                 return still_info(source, image)
         if operation == "prepare_v2":
             return prepare_still(source, output, pixels)
+        if operation in ("sanitize_all", "sanitize_all_batch"):
+            # Inspect, clean and verify in one process: each extra start costs about 0.3 s.
+            with open_still(source, pixels, operation.endswith("_batch")) as image:
+                before = still_info(source, image)
+            rotated = prepare_still(source, output, pixels)
+            after = verify(source, output, pixels, False)
+            return {"before": before, "after": after, "rotated": rotated}
         if operation == "prepare_edit":
             return prepare_edit(source, output, pixels, regions)
         if operation == "verify_edit":

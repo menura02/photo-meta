@@ -61,6 +61,15 @@ async def run_verified_job(root: Path, settings: Settings, policy: str, batch: b
     executable = str(Path(executable).resolve())
     source = root / "upload.jpg"
     output = root / "clean.jpg"
+    if policy == "all" and not regions:
+        old_tags = await read_tags(source, executable)
+        prepared = await read_image("sanitize_all_batch" if batch else "sanitize_all", root, settings.max_pixels)
+        new_tags = await read_tags(output, executable)
+        receipt = create_receipt(prepared["before"], prepared["after"], old_tags, new_tags,
+                                 policy, prepared["rotated"])
+        if report:
+            receipt["comparison"] = compare_metadata(prepared["before"], prepared["after"], old_tags, new_tags)
+        return {**receipt, "redacted_regions": 0}
     before = await read_image("inspect_v2_batch" if batch else "inspect_v2", root, settings.max_pixels)
     if policy == "location" and before["format"] != "JPEG":
         raise ImageError(415, "location_jpeg_only", "Yalnızca konumu kaldırma seçeneği JPEG ile kullanılabilir.")
