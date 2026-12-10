@@ -144,17 +144,16 @@ export const copy = {
   },
 };
 
-// Only errors that never come from the API: the network, the response check, and the local pre-check.
+// Only errors that never come from the API: the network and the response check.
+// API errors arrive with their message already written in the requested language.
 const localErrors = {
   tr: {
     network: "Fotoğraf servisine ulaşılamadı. Servisin çalıştığını kontrol edin.",
     invalid_output: "Servis doğrulanmış bir görüntü çıktısı döndürmedi.",
-    upload_limit: "Dosya yükleme boyutu sınırını aşıyor.",
   },
   en: {
     network: "Could not reach the photo service. Check that it is running.",
     invalid_output: "The service did not return a verified image.",
-    upload_limit: "The file exceeds the upload size limit.",
   },
 } as const;
 

@@ -73,7 +73,7 @@ export function Batch({ language }: { language: Language }) {
         if (controller.signal.aborted) break;
         const { file, override } = items[index];
         try {
-          if (file.size > maxFile) throw new ApiError("upload_limit", "");
+          if (file.size > maxFile) throw new ApiError("upload_limit", t.fileLimit);
           update(index, { status: "uploading", error: undefined });
           const photo = await sanitize(file, { signal: controller.signal,
             onUploaded: () => update(index, { status: "processing" }) }, override ?? policy, language, true);
