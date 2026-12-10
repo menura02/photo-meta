@@ -73,13 +73,13 @@ export function Batch({ language }: { language: Language }) {
         if (controller.signal.aborted) break;
         const { file, override } = items[index];
         try {
-          if (file.size > maxFile) throw new ApiError("upload_limit", "Dosya yükleme boyutu sınırını aşıyor.");
+          if (file.size > maxFile) throw new ApiError("upload_limit", "");
           update(index, { status: "uploading", error: undefined });
           const photo = await sanitize(file, { signal: controller.signal,
-            onUploaded: () => update(index, { status: "processing" }) }, override ?? policy, true);
+            onUploaded: () => update(index, { status: "processing" }) }, override ?? policy, language, true);
           controller.signal.throwIfAborted();
           if (total + photo.blob.size > maxOutput) {
-            throw new ApiError("batch_output_limit", expansion.tr.outputLimit);
+            throw new ApiError("batch_output_limit", t.outputLimit);
           }
           total += photo.blob.size;
           update(index, { status: "verified", photo });
@@ -88,7 +88,7 @@ export function Batch({ language }: { language: Language }) {
             update(index, { status: "waiting", error: undefined });
             break;
           }
-          update(index, { status: "failed", error: cause instanceof ApiError ? cause : new ApiError("processing_failed", "Fotoğraf işlenemedi.") });
+          update(index, { status: "failed", error: cause instanceof ApiError ? cause : new ApiError("processing_failed", "") });
         }
       }
     } finally {

@@ -144,36 +144,24 @@ export const copy = {
   },
 };
 
-const englishErrors: Readonly<Record<string, string>> = {
-  "multiple_files": "Choose one photo at a time.",
-  "network": "Could not reach the photo service. Check that it is running.",
-  "invalid_output": "The service did not return a verified image.",
-  "processing_failed": "Could not process the photo.",
-  "invalid_upload": "Send one JPEG photo.",
-  "upload_limit": "The file exceeds the upload size limit.",
-  "pixel_limit": "The photo exceeds the pixel limit.",
-  "unsupported_format": "Only JPEG photos are supported.",
-  "unsupported_image": "Only JPEG, PNG, and WebP are supported.",
-  "invalid_image": "The PNG or WebP image is damaged or incomplete.",
-  "animated_image": "Animated PNG and WebP images are unsupported.",
-  "batch_jpeg_only": "Batch processing supports JPEG files only.",
-  "location_jpeg_only": "Location-only cleaning is available for JPEG files.",
-  "location_write_failed": "The location tags could not be safely edited.",
-  "location_trailer": "Location cannot be safely removed because data follows the JPEG end marker.",
-  "unsupported_orientation": "The orientation of this 16-bit PNG cannot be safely corrected.",
-  "invalid_jpeg": "The JPEG is damaged or incomplete.",
-  "invalid_orientation": "The EXIF orientation could not be read.",
-  "metadata_read_failed": "Could not read the metadata.",
-  "exiftool_unavailable": "ExifTool is unavailable. Check its installation and the EXIFTOOL_PATH setting.",
-  "verification_failed": "The clean copy could not be verified.",
-  "busy": "The service is busy. Try again in a moment.",
-  "disconnected": "The upload connection was interrupted.",
-  "timeout": "The upload or processing time limit was exceeded."
-};
+// Only errors that never come from the API: the network, the response check, and the local pre-check.
+const localErrors = {
+  tr: {
+    network: "Fotoğraf servisine ulaşılamadı. Servisin çalıştığını kontrol edin.",
+    invalid_output: "Servis doğrulanmış bir görüntü çıktısı döndürmedi.",
+    upload_limit: "Dosya yükleme boyutu sınırını aşıyor.",
+  },
+  en: {
+    network: "Could not reach the photo service. Check that it is running.",
+    invalid_output: "The service did not return a verified image.",
+    upload_limit: "The file exceeds the upload size limit.",
+  },
+} as const;
 
-export function errorMessage(language: Language, code: string, turkish: string) {
-  if (language === "tr") return turkish;
-  return Object.hasOwn(englishErrors, code) ? englishErrors[code] : englishErrors.processing_failed;
+export function errorMessage(language: Language, code: string, message: string) {
+  if (message) return message;
+  const local = localErrors[language] as Readonly<Record<string, string | undefined>>;
+  return local[code] ?? (language === "tr" ? "Fotoğraf işlenemedi." : "Could not process the photo.");
 }
 
 export const englishFields: Readonly<Record<string, readonly [string, string]>> = {

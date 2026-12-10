@@ -100,7 +100,7 @@ export function FileEditor({ file, source, format, inspection, language, disable
       if (actions[field] === "remove") options[field] = "";
     }
     try {
-      const edited = await editPhoto(file, { signal: controller.signal, onUploaded: () => {} }, options);
+      const edited = await editPhoto(file, { signal: controller.signal, onUploaded: () => {} }, options, language);
       if (!controller.signal.aborted) setOutput(edited);
     } catch (error) {
       if (!controller.signal.aborted) setFailure(error instanceof ApiError ? error : new ApiError("processing_failed", t.editError));

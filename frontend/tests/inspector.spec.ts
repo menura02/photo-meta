@@ -347,6 +347,8 @@ test("language changes apply to existing findings and persist on reload", async 
   await page.getByRole("button", { name: "Türkçe" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "tr");
   await expect(alert).toHaveCount(0);
+  // The API writes the message, so the new language arrives with the next request.
+  await page.getByRole("button", { name: "İncelemeyi başlat" }).click();
   await expect(page.getByRole("region", { name: "Karede kalanlar" }).getByRole("alert")).toHaveText("JPEG içeriği bozuk veya eksik.");
 });
 

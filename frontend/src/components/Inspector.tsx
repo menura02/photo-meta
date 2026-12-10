@@ -71,10 +71,7 @@ export function Inspector() {
   const describeError = (failure: ApiError) => {
     if (failure.code === "local_format" || failure.code === "local_icc" || failure.code === "local_orientation" ||
         failure.code === "mask_format" || failure.code === "mask_bounds") return p[failure.code];
-    const messages: Record<string, string> = { upload_limit: "Dosya yükleme boyutu sınırını aşıyor.",
-      pixel_limit: "Fotoğraf piksel sınırını aşıyor.", timeout: "İşlem süresi doldu.",
-      verification_failed: "Temiz kopyanın doğrulaması başarısız oldu." };
-    return errorMessage(language, failure.code, failure.message || messages[failure.code] || "Fotoğraf işlenemedi.");
+    return errorMessage(language, failure.code, failure.message);
   };
 
   function editMasks(next: Mask[]) {
@@ -136,7 +133,7 @@ export function Inspector() {
     setDrawing(false);
     setCandidates([]);
     setScanStatus("idle");
-    setError(files.length > 1 ? new ApiError("multiple_files", "Bir seferde tek bir JPEG fotoğraf seçin.") : null);
+    setError(files.length > 1 ? new ApiError("multiple_files", t.onePhoto) : null);
     setFile(files.length === 1 ? files[0] : null);
     setOutputName(null);
   }
@@ -149,7 +146,7 @@ export function Inspector() {
     setScanStatus("busy");
     setCandidates([]);
     try {
-      const data = await suggestRegions(file, { signal: controller.signal, onUploaded: () => {} });
+      const data = await suggestRegions(file, { signal: controller.signal, onUploaded: () => {} }, language);
       controller.signal.throwIfAborted();
       if (data.width !== size[0] || data.height !== size[1]) throw new Error("Suggestion dimensions differ");
       setCandidates(data.candidates.filter(({ box }) => !masks.some(mask => mask.every((value, index) => value === box[index]))));
@@ -179,11 +176,11 @@ export function Inspector() {
     try {
       if (action === "inspect") {
         setResult(null);
-        const data = local ? await localJpeg<Inspection>(file, false, controller.signal) : await inspect(file, events);
+        const data = local ? await localJpeg<Inspection>(file, false, controller.signal) : await inspect(file, events, language);
         if (!controller.signal.aborted) setResult(data);
       } else {
         const photo = local ? await localJpeg<VerifiedPhoto>(file, true, controller.signal) :
-          await sanitize(file, events, policy, false, masks);
+          await sanitize(file, events, policy, language, false, masks);
         if (!controller.signal.aborted) setClean(photo);
       }
     } catch (cause) {
