@@ -103,6 +103,8 @@ Yükleme parça parça rastgele isimli bir geçici çalışma klasörüne yazıl
 
 ## Testler
 
+GitHub Actions her push ve pull request’te `.github/workflows/ci.yml` dosyasını koşar. Backend testleri, web typecheck ve build, ardından gerçek API ile Playwright E2E çalışır. E2E başarısız olursa Playwright çıktıları yedi gün boyunca artefakt olarak saklanır.
+
 `backend/tests/fixtures` içinde iki sentetik JPEG ve üretim betiği bulunur. GPS değerleri, cihaz adı ve görüntüler test için üretilmiştir.
 
 ```powershell
