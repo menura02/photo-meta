@@ -333,6 +333,14 @@ export function Inspector() {
             {local && <p>{t.policy}</p>}
             {clean && <p className="success"><Icon name="check" size={16} /> {clean.receipt.policy === "location" ? x.locationDone
               : clean.receipt.policy === "all" ? t.verified : language === "tr" ? "Profil uygulandı ve çıktı doğrulandı." : "Profile applied and output verified."}</p>}
+            {clean?.receipt.comparison && <p className="receipt-summary">{(() => {
+              const rows = clean.receipt.comparison;
+              const removed = rows.filter(row => row.status === "removed").length;
+              const kept = rows.filter(row => row.status !== "removed").length;
+              return language === "tr"
+                ? `${removed} alan kaldırıldı · ${kept} alan korundu`
+                : `${removed} fields removed · ${kept} kept`;
+            })()}</p>}
             {result && <Receipt receipt={clean?.receipt} inspection={result} policy={policy} language={language} />}
             {clean && <MetadataComparison receipt={clean.receipt} language={language} />}
             {downloadUrl && clean && outputExtension ? <>

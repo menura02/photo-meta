@@ -60,6 +60,9 @@ svg { flex: none; vertical-align: middle; }
 .workflow-switch button:not([aria-pressed="true"]):hover { background: var(--accent-soft); }
 .workflow-switch button:disabled { cursor: default; }
 .source, .results { min-width: 0; }
+.receipt-summary { margin-top: 10px; font-weight: 700; }
+/* Keep the preview next to its long findings list on wide screens. */
+@media (min-width: 900px) { .has-photo .source { position: sticky; top: 24px; } }
 .source-actions .button { max-width: 100%; }
 .eyebrow { font-size: .72rem; font-weight: 700; color: var(--accent-hover); }
 h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.08; }
