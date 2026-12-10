@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  EXIFTOOL_VERSION: "13.61"
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned ExifTool
+        run: |
+          curl -sSL "https://exiftool.org/Image-ExifTool-$EXIFTOOL_VERSION.tar.gz" | tar xz
+          echo "EXIFTOOL_PATH=$PWD/Image-ExifTool-$EXIFTOOL_VERSION/exiftool" >> "$GITHUB_ENV"
+      - run: pip install -r backend/requirements-dev.txt
+      - run: python -m pytest -q
+        working-directory: backend
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run typecheck
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install pinned ExifTool
+        run: |
+          curl -sSL "https://exiftool.org/Image-ExifTool-$EXIFTOOL_VERSION.tar.gz" | tar xz
+          echo "EXIFTOOL_PATH=$PWD/Image-ExifTool-$EXIFTOOL_VERSION/exiftool" >> "$GITHUB_ENV"
+      - run: pip install -r backend/requirements-dev.txt
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Start the API
+        working-directory: backend
+        run: |
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log &
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8000/openapi.json > /dev/null && exit 0
+            sleep 1
+          done
+          echo "API did not start" && exit 1
+      - run: npm run test:e2e
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: frontend/test-results
+          retention-days: 7
