@@ -11,6 +11,8 @@ const plain = "../backend/tests/fixtures/plain.jpg";
 
 // Verified output (edit/sanitize) only renders its success state after the API answers,
 // so wait for the API responses instead of relying on the default assertion timeout.
+// Only the first `count` answers matter: a batch queue can send later, deliberately failing
+// requests (for example a non-JPEG file) before the assertion runs.
 async function expectVerifiedOutput(page: Page, action: "edit" | "sanitize", trigger: () => Promise<void>, count = 1) {
   const answers: ApiResponse[] = [];
   const collect = (response: ApiResponse) => {
@@ -28,7 +30,7 @@ async function expectVerifiedOutput(page: Page, action: "edit" | "sanitize", tri
   } finally {
     page.off("response", collect);
   }
-  for (const answer of answers) expect(answer.ok()).toBe(true);
+  for (const answer of answers.slice(0, count)) expect(answer.ok()).toBe(true);
 }
 
 test("mobile workspace menu opens by keyboard and navigates to processing", async ({ page }) => {
@@ -287,6 +289,30 @@ test("bozuk dosya anlaşılır hata gösterir ve sonraki seçimde düzelir", asy
   await expect(page.getByRole("region", { name: "Karede kalanlar" }).getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "İncelemeyi başlat" }).click();
   await expect(page.getByText("Metadata bulunamadı", { exact: true })).toBeVisible();
+});
+
+test("bozuk doğrulama fişi indirme yerine anlaşılır hata gösterir", async ({ page }) => {
+  await page.goto("/incele/");
+  // A 200 answer with the verified-image type but an unreadable report must not reach the UI as a photo.
+  await page.route("**/api/v2/images/sanitize?**", route => route.request().method() === "POST"
+    ? route.fulfill({
+        status: 200,
+        headers: { "content-type": "application/vnd.kontak.verified-image" },
+        body: Buffer.from([0, 0, 0, 0]),
+      })
+    : route.continue());
+  await page.locator("input[type=file]").setInputFiles(tagged);
+  await page.getByRole("button", { name: "İncelemeyi başlat" }).click();
+  await expect(page.getByText("İnceleme tamamlandı", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Temiz kopya hazırla" }).click();
+  // The results region is renamed on language change, so the alert is located without its heading.
+  // The framework route announcer is also an alert, so keep the error paragraph itself.
+  const alert = page.locator(".results p.error");
+  await expect(alert).toHaveText("Servis doğrulanmış bir görüntü çıktısı döndürmedi.");
+  await expect(page.getByRole("link", { name: /indir$/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Önce / sonra doğrulama fişi" })).toHaveCount(0);
+  await page.getByRole("button", { name: "EN · English" }).click();
+  await expect(alert).toHaveText("The service did not return a verified image.");
 });
 
 test("language changes apply to existing findings and persist on reload", async ({ page }, testInfo) => {
